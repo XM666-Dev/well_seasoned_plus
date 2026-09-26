@@ -3,8 +3,13 @@ package net.syrupstudios.wellseasoned.cooking;
 import net.syrupstudios.syruplibrary.config.ConfigSection;
 import net.syrupstudios.syruplibrary.config.ConfigSpec;
 import net.syrupstudios.syruplibrary.config.RegisteredConfig;
+import net.syrupstudios.syruplibrary.config.RestartRequirement;
 import net.syrupstudios.syruplibrary.config.SyrupConfigManager;
+import net.syrupstudios.syruplibrary.config.value.ConfigConstraint;
+import net.syrupstudios.syruplibrary.config.value.ConfigType;
 import net.syrupstudios.syruplibrary.config.value.ConfigValue;
+
+import java.util.List;
 
 /**
  * Global Well Seasoned settings, backed by Syrup Library's typed config
@@ -22,8 +27,9 @@ import net.syrupstudios.syruplibrary.config.value.ConfigValue;
  * </pre>
  *
  * <p>Missing values fall back to the schema defaults ({@code logarithmic}
- * mode and strength {@code 1.0}); out-of-range numbers are clamped and
- * reported as warnings by Syrup Library.
+ * mode and strength {@code 1.0}). Invalid values reject the configuration:
+ * defaults remain active on initial load, and previous valid values remain
+ * active on reload.
  */
 public final class WellSeasonedConfig {
     public static final String CONFIG_ID = "well_seasoned";
@@ -66,17 +72,17 @@ public final class WellSeasonedConfig {
         );
         modeValue = section.enumValue(
                 MODE_KEY,
-                DurationStacking.StackingMode.class,
                 DEFAULT_MODE,
                 "The stacking curve: \"logarithmic\" reduces additions on a log2 curve; "
                         + "\"linear_half\" adds half of the incoming duration."
         );
-        strengthValue = section.doubleValue(
+        strengthValue = section.value(
                 STRENGTH_KEY,
+                ConfigType.DOUBLE,
                 DEFAULT_STRENGTH,
-                MIN_STRENGTH,
-                MAX_STRENGTH,
-                "How aggressive the diminishing returns are. 0.0 adds the full incoming duration every time."
+                "How aggressive the diminishing returns are. 0.0 adds the full incoming duration every time.",
+                RestartRequirement.NONE,
+                List.of(ConfigConstraint.range(MIN_STRENGTH, MAX_STRENGTH))
         );
         return spec;
     }

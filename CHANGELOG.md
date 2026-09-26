@@ -1,0 +1,4 @@
+- Fixed a Forge server startup issue caused by client-only code.
+- Updated the minimum Syrup Library version to 0.5.0.
+- Syrup Library is no longer bundled. Install Syrup Library 0.5.0 or newer separately.
+- Invalid config values are rejected instead of clamped.

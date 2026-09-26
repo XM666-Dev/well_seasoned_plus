@@ -41,7 +41,6 @@ sourceSets.main {
 
 dependencies {
     implementation("net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
-    jarJar("net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
     annotationProcessor("org.spongepowered:mixin:${property("deps.mixin_processor")}:processor")
 }
 
@@ -80,7 +79,8 @@ tasks.processResources {
         "license" to project.property("mod.license"),
         "homepage" to project.property("mod.homepage"),
         "issues" to project.property("mod.issues"),
-        "sources" to project.property("mod.sources")
+        "sources" to project.property("mod.sources"),
+        "syrupLibrary" to project.property("deps.syrup_library").toString().substringBefore('+')
     )
     inputs.properties(props)
     filesMatching("META-INF/mods.toml") { expand(props) }

@@ -28,7 +28,7 @@ side="BOTH"
 [[dependencies.${modId}]]
 modId="syrup_library"
 type="required"
-versionRange="*"
+versionRange="[${syrupLibrary},)"
 ordering="NONE"
 side="BOTH"
 

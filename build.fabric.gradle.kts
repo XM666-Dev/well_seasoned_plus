@@ -27,7 +27,6 @@ dependencies {
     modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
     modImplementation("net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
-    add("include", "net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
 }
 
 loom {
@@ -67,7 +66,8 @@ val fabricResourceProperties = mapOf(
     "sources" to project.property("mod.sources"),
     "license" to project.property("mod.license"),
     "fl" to project.property("deps.fabric_loader"),
-    "fapi" to project.property("deps.fabric_api")
+    "fapi" to project.property("deps.fabric_api"),
+    "syrupLibrary" to project.property("deps.syrup_library").toString().substringBefore('+')
 )
 tasks.processResources {
     val resourceProperties = fabricResourceProperties

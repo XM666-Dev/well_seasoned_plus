@@ -1,1 +1,0 @@
-- fixed issue where forge server wouldnt wanna start cause of client code

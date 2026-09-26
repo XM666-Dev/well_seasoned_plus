@@ -27,7 +27,6 @@ with a minimum of one health point. Two health points equal one heart.
 | 1.21.1 | Fabric | 21 |
 | 1.21.1 | NeoForge | 21 |
 
-Fabric also requires Fabric API. Syrup Library provides the typed configuration
-system. It is bundled inside the Well Seasoned JAR. You do not need to install
-it separately. Install the mod and its required dependencies on both the client
-and server.
+Fabric requires Fabric API. All targets require Syrup Library 0.5.0 or newer,
+installed separately. Install Well Seasoned and its required dependencies on
+both the client and server.

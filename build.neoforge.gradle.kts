@@ -21,7 +21,6 @@ base.archivesName = property("mod.id") as String
 
 dependencies {
     implementation("net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
-    jarJar("net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
 }
 
 repositories {
@@ -76,6 +75,7 @@ tasks.processResources {
         "homepage" to project.property("mod.homepage"),
         "issues" to project.property("mod.issues"),
         "sources" to project.property("mod.sources"),
+        "syrupLibrary" to project.property("deps.syrup_library").toString().substringBefore('+'),
         "mixinConfig" to "[[mixins]]\nconfig=\"${project.property("mod.id")}.mixins.json\""
     )
     inputs.properties(props)

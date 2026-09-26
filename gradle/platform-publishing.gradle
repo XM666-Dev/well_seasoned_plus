@@ -2,7 +2,7 @@ def minecraftVersion = stonecutter.current.version
 def loader = project.name.substring(project.name.lastIndexOf('-') + 1)
 def loaderName = loader == 'neoforge' ? 'NeoForge' : loader.capitalize()
 def outputFile = project.extensions.extraProperties.get('platformArtifact')
-def changelogText = providers.fileContents(rootProject.layout.projectDirectory.file('CHANGELOGS.md')).asText
+def changelogText = providers.fileContents(rootProject.layout.projectDirectory.file('CHANGELOG.md')).asText
 def releaseTypeName = project.property('publish.release_type').toString().toLowerCase()
 def modVersion = project.property('mod.version').toString()
 def uploadVersion = "${modVersion}+${minecraftVersion}-${loader}"
@@ -31,6 +31,7 @@ publishMods {
         accessToken = modrinthToken
         compatibleVersions.each { minecraftVersions.add(it) }
         environment = CLIENT_AND_SERVER
+        requires('syrup-library')
         if (loader == 'fabric') requires('fabric-api')
     }
     curseforge {
@@ -39,6 +40,7 @@ publishMods {
         compatibleVersions.each { minecraftVersions.add(it) }
         client = true
         server = true
+        requires('syrup-library')
         if (loader == 'fabric') requires('fabric-api')
     }
 }

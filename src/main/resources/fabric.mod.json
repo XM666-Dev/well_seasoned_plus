@@ -26,7 +26,7 @@
     "fabricloader": ">=${fl}",
     "minecraft": "${mc}",
     "fabric-api": "${fapi}",
-    "syrup_library": ">=0.2.0"
+    "syrup_library": ">=${syrupLibrary}"
   },
   "mixins": [
     "${modId}.mixins.json"

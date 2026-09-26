@@ -3,7 +3,9 @@
 Well Seasoned reads global settings from `well_seasoned.json5` in the loader
 config directory. It uses the typed configuration system from Syrup Library.
 The file is created automatically with the defaults on first load. A missing
-file or field uses the default. Out-of-range numbers are clamped.
+file or field uses the default. Invalid values reject the configuration. On
+initial load, defaults remain active. On reload, the previous valid values
+remain active.
 
 ```json
 {
