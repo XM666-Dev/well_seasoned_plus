@@ -1,13 +1,19 @@
 plugins {
-    id("net.neoforged.moddev") version "2.0.137"
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("net.neoforged.moddev")
+    id("neoforge-mutex")
+    id("me.modmuss50.mod-publish-plugin")
     id("maven-publish")
 }
 
-val minecraftVersion = property("deps.minecraft") as String
+val minecraftVersion = stonecutter.current.version
 val neoForgeVersion = property("deps.neoforge_version") as String
-val targetJavaVersion = if (stonecutter.eval(stonecutter.current.version, ">=26")) 25 else 21
-val requiredJava = JavaVersion.toVersion(targetJavaVersion)
+val requiredJava: JavaVersion = when {
+    stonecutter.current.parsed >= "26.1" -> JavaVersion.VERSION_25
+    stonecutter.current.parsed >= "1.20.5" -> JavaVersion.VERSION_21
+    stonecutter.current.parsed >= "1.18" -> JavaVersion.VERSION_17
+    stonecutter.current.parsed >= "1.17" -> JavaVersion.VERSION_16
+    else -> JavaVersion.VERSION_1_8
+}
 
 version = "${property("mod.version")}+$minecraftVersion-neoforge"
 group = property("mod.group") as String
@@ -25,10 +31,10 @@ repositories {
 neoForge {
     version = neoForgeVersion
     runs {
-        create("client") { client(); gameDirectory = project.file("run") }
+        create("client") { client(); gameDirectory = rootProject.file("run") }
         create("server") {
             server()
-            gameDirectory = project.file("run")
+            gameDirectory = rootProject.file("run")
             programArgument("--nogui")
         }
     }
@@ -42,20 +48,23 @@ sourceSets.main {
 java {
     withSourcesJar()
     withJavadocJar()
-    toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
     sourceCompatibility = requiredJava
     targetCompatibility = requiredJava
+    toolchain {
+        vendor = JvmVendorSpec.ADOPTIUM
+        languageVersion = JavaLanguageVersion.of(requiredJava.majorVersion)
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
-    options.release.set(targetJavaVersion)
+    options.release.set(requiredJava.majorVersion.toInt())
 }
 
 tasks.processResources {
     val props = mapOf(
-        "version" to project.version,
-        "mc" to minecraftVersion,
+        "version" to project.property("mod.version"),
+        "mc" to project.property("mod.neoforge_mc_range"),
         "packFormat" to project.property("deps.resource_pack_format"),
         "neoforge" to neoForgeVersion,
         "modName" to project.property("mod.name"),
@@ -72,9 +81,10 @@ tasks.processResources {
     inputs.properties(props)
     filesMatching("META-INF/neoforge.mods.toml") { expand(props) }
     filesMatching("pack.mcmeta") { expand(props) }
+    val mixinJava = "JAVA_${requiredJava.majorVersion}"
     filesMatching("*.mixins.json") {
         expand(
-            "java" to "JAVA_$targetJavaVersion",
+            "java" to mixinJava,
             "refmap" to ""
         )
     }
@@ -83,10 +93,10 @@ tasks.processResources {
 
 tasks.register<Copy>("buildAndCollect") {
     group = "build"
-    from(tasks.named("jar"), tasks.named("sourcesJar"))
+    from(tasks.named<Jar>("jar").flatMap { it.archiveFile }, tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile })
     into(rootProject.layout.buildDirectory.file("libs/${project.property("mod.version")}"))
-    dependsOn("build")
 }
 
-apply(from = rootProject.file("gradle/maven-publishing.gradle.kts"))
+extra["platformArtifact"] = tasks.named<Jar>("jar").flatMap { it.archiveFile }
 apply(from = rootProject.file("gradle/platform-publishing.gradle"))
+apply(from = rootProject.file("gradle/maven-publishing.gradle.kts"))

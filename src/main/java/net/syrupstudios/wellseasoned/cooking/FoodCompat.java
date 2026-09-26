@@ -36,11 +36,7 @@ public final class FoodCompat {
     }
 
     public static int nutrition(FoodProperties food) {
-        /*? if >=1.20.5 {*/
         return food.nutrition();
-        /*?} else {*/
-        /*return food.getNutrition();*/
-        /*?}*/
     }
 
 }

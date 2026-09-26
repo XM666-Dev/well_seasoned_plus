@@ -1,10 +1,11 @@
 plugins {
-    id("net.neoforged.moddev.legacyforge") version "2.0.137"
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("net.neoforged.moddev.legacyforge")
+    id("neoforge-mutex")
+    id("me.modmuss50.mod-publish-plugin")
     id("maven-publish")
 }
 
-val mcVersionValue = property("deps.minecraft") as String
+val mcVersionValue = stonecutter.current.version
 val forgeVersionValue = property("deps.forge_version") as String
 val targetJavaVersion = 17
 val requiredJava = JavaVersion.VERSION_17
@@ -23,11 +24,11 @@ legacyForge {
     runs {
         create("client") {
             client()
-            gameDirectory = project.file("run")
+            gameDirectory = rootProject.file("run")
         }
         create("server") {
             server()
-            gameDirectory = project.file("run")
+            gameDirectory = rootProject.file("run")
             programArgument("--nogui")
         }
     }
@@ -41,7 +42,7 @@ sourceSets.main {
 dependencies {
     implementation("net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
     jarJar("net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
-    annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
+    annotationProcessor("org.spongepowered:mixin:${property("deps.mixin_processor")}:processor")
 }
 
 mixin {
@@ -52,9 +53,12 @@ mixin {
 java {
     withSourcesJar()
     withJavadocJar()
-    toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
     sourceCompatibility = requiredJava
     targetCompatibility = requiredJava
+    toolchain {
+        vendor = JvmVendorSpec.ADOPTIUM
+        languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -64,8 +68,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.processResources {
     val props = mapOf(
-        "version" to project.version,
-        "mc" to mcVersionValue,
+        "version" to project.property("mod.version"),
+        "mc" to project.property("mod.forge_mc_range"),
         "packFormat" to project.property("deps.resource_pack_format"),
         "forge" to forgeVersionValue,
         "modName" to project.property("mod.name"),
@@ -81,10 +85,12 @@ tasks.processResources {
     inputs.properties(props)
     filesMatching("META-INF/mods.toml") { expand(props) }
     filesMatching("pack.mcmeta") { expand(props) }
+    val mixinJava = "JAVA_$targetJavaVersion"
+    val mixinRefmap = "  \"refmap\": \"$modId.refmap.json\",\n"
     filesMatching("*.mixins.json") {
         expand(
-            "java" to "JAVA_$targetJavaVersion",
-            "refmap" to "  \"refmap\": \"$modId.refmap.json\",\n"
+            "java" to mixinJava,
+            "refmap" to mixinRefmap
         )
     }
     exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
@@ -96,10 +102,10 @@ tasks.jar {
 
 tasks.register<Copy>("buildAndCollect") {
     group = "build"
-    from(tasks.named("jar"), tasks.named("sourcesJar"))
+    from(tasks.named<Jar>("reobfJar").flatMap { it.archiveFile }, tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile })
     into(rootProject.layout.buildDirectory.file("libs/${project.property("mod.version")}"))
-    dependsOn("build")
 }
 
-apply(from = rootProject.file("gradle/maven-publishing.gradle.kts"))
+extra["platformArtifact"] = tasks.named<Jar>("reobfJar").flatMap { it.archiveFile }
 apply(from = rootProject.file("gradle/platform-publishing.gradle"))
+apply(from = rootProject.file("gradle/maven-publishing.gradle.kts"))

@@ -1,56 +1,44 @@
-def minecraftVersion = project.property("deps.minecraft").toString()
-if (minecraftVersion == "[VERSIONED]") {
-    throw new GradleException("Publishing requires a resolved Minecraft version")
-}
+def minecraftVersion = stonecutter.current.version
 def loader = project.name.substring(project.name.lastIndexOf('-') + 1)
-def loaderName = loader == "neoforge" ? "NeoForge" : loader.capitalize()
-def outputTaskName = tasks.findByName("remapJar") != null ? "remapJar" : "jar"
-def outputFile = tasks.named(outputTaskName).flatMap { it.archiveFile }
-def changelogText = providers.fileContents(rootProject.layout.projectDirectory.file("CHANGELOGS.md")).asText
-def releaseTypeName = providers.gradleProperty("publish.release_type").get().toLowerCase()
-def curseForgeToken = providers.gradleProperty("publish.curseforge_token")
-    .orElse(providers.environmentVariable("CURSEFORGE_TOKEN"))
-def modrinthToken = providers.gradleProperty("publish.modrinth_token")
-    .orElse(providers.environmentVariable("MODRINTH_TOKEN"))
-def modVersion = project.property("mod.version")
+def loaderName = loader == 'neoforge' ? 'NeoForge' : loader.capitalize()
+def outputFile = project.extensions.extraProperties.get('platformArtifact')
+def changelogText = providers.fileContents(rootProject.layout.projectDirectory.file('CHANGELOGS.md')).asText
+def releaseTypeName = project.property('publish.release_type').toString().toLowerCase()
+def modVersion = project.property('mod.version').toString()
 def uploadVersion = "${modVersion}+${minecraftVersion}-${loader}"
+def modrinthToken = providers.gradleProperty('publish.modrinth_token').orElse(providers.environmentVariable('MODRINTH_TOKEN'))
+def curseForgeToken = providers.gradleProperty('publish.curseforge_token').orElse(providers.environmentVariable('CURSEFORGE_TOKEN'))
+def compatibleVersions = stonecutter.properties.rawOrNull('mod.mc_releases')?.asList()?.collect { it.toString() } ?: []
 
 publishMods {
     file = outputFile
-    dryRun = providers.gradleProperty("publish.dry_run").map { it.toBoolean() }.orElse(false)
+    dryRun = providers.gradleProperty('publish.dry_run')
+        .map { it.toBoolean() || !modrinthToken.isPresent() || !curseForgeToken.isPresent() }
+        .orElse(!modrinthToken.isPresent() || !curseForgeToken.isPresent())
     version = uploadVersion
-    displayName = "${project.property("mod.name")} ${modVersion} for Minecraft ${minecraftVersion} (${loaderName})"
+    displayName = "${project.property('mod.name')} ${modVersion} for Minecraft ${minecraftVersion} (${loaderName})"
     changelog = changelogText
     switch (releaseTypeName) {
-        case "stable": type = STABLE; break
-        case "beta": type = BETA; break
-        case "alpha": type = ALPHA; break
-        default: throw new GradleException("publish.release_type must be stable, beta, or alpha")
+        case 'stable': type = STABLE; break
+        case 'beta': type = BETA; break
+        case 'alpha': type = ALPHA; break
+        default: throw new GradleException('publish.release_type must be stable, beta, or alpha')
     }
     modLoaders.add(loader)
 
+    modrinth {
+        projectId = project.property('publish.modrinth').toString()
+        accessToken = modrinthToken
+        compatibleVersions.each { minecraftVersions.add(it) }
+        environment = CLIENT_AND_SERVER
+        if (loader == 'fabric') requires('fabric-api')
+    }
     curseforge {
-        projectId = providers.gradleProperty("publish.curseforge_project_id")
+        projectId = project.property('publish.curseforge').toString()
         accessToken = curseForgeToken
-        minecraftVersions.add(minecraftVersion)
+        compatibleVersions.each { minecraftVersions.add(it) }
         client = true
         server = true
-        if (loader == "fabric") requires("fabric-api")
-    }
-
-    modrinth {
-        projectId = providers.gradleProperty("publish.modrinth_project_id")
-        accessToken = modrinthToken
-        minecraftVersions.add(minecraftVersion)
-        environment = CLIENT_AND_SERVER
-        if (loader == "fabric") requires("fabric-api")
-    }
-}
-
-["publishCurseforge", "publishModrinth"].each { taskName ->
-    tasks.named(taskName).configure {
-        doFirst {
-            logger.lifecycle("Publishing ${uploadVersion} for Minecraft ${minecraftVersion} (${loader})")
-        }
+        if (loader == 'fabric') requires('fabric-api')
     }
 }

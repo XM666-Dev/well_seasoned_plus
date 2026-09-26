@@ -1,54 +1,46 @@
-import groovy.json.JsonOutput
-import groovy.json.JsonSlurper
-import net.fabricmc.loom.api.LoomGradleExtensionAPI
-
 plugins {
-    id("net.fabricmc.fabric-loom-remap") version "1.17.14" apply false
-    id("net.fabricmc.fabric-loom") version "1.17.14" apply false
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("dev.kikugie.loom-back-compat")
+    id("me.modmuss50.mod-publish-plugin")
     id("maven-publish")
 }
 
-val remappedMinecraft = stonecutter.eval(stonecutter.current.version, "<26")
-val minecraftVersion = property("deps.minecraft") as String
-val targetJavaVersion = when {
-    minecraftVersion.startsWith("1.20.") -> 17
-    stonecutter.eval(stonecutter.current.version, ">=26") -> 25
-    else -> 21
+val minecraftVersion = stonecutter.current.version
+val requiredJava = when {
+    stonecutter.current.parsed >= "26.1" -> JavaVersion.VERSION_25
+    stonecutter.current.parsed >= "1.20.5" -> JavaVersion.VERSION_21
+    stonecutter.current.parsed >= "1.18" -> JavaVersion.VERSION_17
+    stonecutter.current.parsed >= "1.17" -> JavaVersion.VERSION_16
+    else -> JavaVersion.VERSION_1_8
 }
-val requiredJava = JavaVersion.toVersion(targetJavaVersion)
-
-apply(plugin = if (remappedMinecraft) "net.fabricmc.fabric-loom-remap" else "net.fabricmc.fabric-loom")
 
 version = "${property("mod.version")}+$minecraftVersion-fabric"
 group = property("mod.group") as String
 base.archivesName = property("mod.id") as String
-
-val loomExtension = extensions.getByType<LoomGradleExtensionAPI>()
 
 repositories {
     maven("https://maven.syrupstudios.net/releases/")
 }
 
 dependencies {
-    add("minecraft", "com.mojang:minecraft:$minecraftVersion")
-    if (remappedMinecraft) add("mappings", loomExtension.officialMojangMappings())
-
-    val modConfiguration = if (remappedMinecraft) "modImplementation" else "implementation"
-    add(modConfiguration, "net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
-    add(modConfiguration, "net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
-    add(modConfiguration, "net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
+    minecraft("com.mojang:minecraft:$minecraftVersion")
+    loomx.applyMojangMappings()
+    modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
+    modImplementation("net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
     add("include", "net.syrupstudios:syrup_library:${property("deps.syrup_library")}")
 }
 
-loomExtension.apply {
-    fabricModJsonPath.set(rootProject.file("src/main/resources/fabric.mod.json"))
-    if (remappedMinecraft) {
-        decompilerOptions.named("vineflower") {
-            options.put("mark-corresponding-synthetics", "1")
-        }
+loom {
+    fabricModJsonPath = rootProject.file("src/main/resources/fabric.mod.json")
+    decompilerOptions.named("vineflower") {
+        options.put("mark-corresponding-synthetics", "1")
     }
-    runConfigs.configureEach { runDir = "run" }
+    runConfigs.all {
+        preferGradleTask = true
+        generateRunConfig = true
+        runDirectory = rootProject.file("run")
+        jvmArguments.add("-Dmixin.debug.export=true")
+    }
 }
 
 java {
@@ -58,21 +50,18 @@ java {
     sourceCompatibility = requiredJava
     toolchain {
         vendor = JvmVendorSpec.ADOPTIUM
-        languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+        languageVersion = JavaLanguageVersion.of(requiredJava.majorVersion)
     }
 }
 
-val fabricMetadataSource = rootProject.file("src/main/resources/fabric.mod.json")
-val generatedFabricMetadata = layout.buildDirectory.file("generated/fabricMetadata/fabric.mod.generated.json")
 val fabricResourceProperties = mapOf(
-    "version" to project.version,
-    "mc" to minecraftVersion,
+    "version" to project.property("mod.version"),
+    "mc" to project.property("mod.fabric_mc_range"),
     "packFormat" to project.property("deps.resource_pack_format"),
     "modName" to project.property("mod.name"),
     "modId" to project.property("mod.id"),
     "modDescription" to project.property("mod.description"),
     "authors" to project.property("mod.authors"),
-    "contributors" to project.property("mod.contributors"),
     "homepage" to project.property("mod.homepage"),
     "issues" to project.property("mod.issues"),
     "sources" to project.property("mod.sources"),
@@ -80,38 +69,18 @@ val fabricResourceProperties = mapOf(
     "fl" to project.property("deps.fabric_loader"),
     "fapi" to project.property("deps.fabric_api")
 )
-val generateFabricMetadata = tasks.register("generateFabricMetadata") {
-    inputs.file(fabricMetadataSource)
-    inputs.property("contributors", fabricResourceProperties.getValue("contributors"))
-    outputs.file(generatedFabricMetadata)
-    doLast {
-        @Suppress("UNCHECKED_CAST")
-        val metadata = JsonSlurper().parse(fabricMetadataSource) as MutableMap<String, Any?>
-        if (fabricResourceProperties.getValue("contributors").toString().isBlank()) {
-            metadata.remove("contributors")
-        }
-
-        generatedFabricMetadata.get().asFile.apply {
-            parentFile.mkdirs()
-            writeText(JsonOutput.prettyPrint(JsonOutput.toJson(metadata)) + "\n")
-        }
-    }
-}
-
 tasks.processResources {
-    dependsOn(generateFabricMetadata)
-    inputs.property("targetJavaVersion", targetJavaVersion)
-    inputs.properties(fabricResourceProperties)
-    exclude("fabric.mod.json", "META-INF/neoforge.mods.toml", "META-INF/mods.toml")
-    from(generatedFabricMetadata) {
-        rename { "fabric.mod.json" }
-        expand(fabricResourceProperties)
-    }
-    filesMatching("pack.mcmeta") { expand(fabricResourceProperties) }
+    val resourceProperties = fabricResourceProperties
+    val mixinJava = "JAVA_${requiredJava.majorVersion}"
+    inputs.property("targetJavaVersion", requiredJava.majorVersion)
+    inputs.properties(resourceProperties)
+    exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
+    filesMatching("fabric.mod.json") { expand(resourceProperties) }
+    filesMatching("pack.mcmeta") { expand(resourceProperties) }
 
     filesMatching("*.mixins.json") {
         expand(
-            "java" to "JAVA_$targetJavaVersion",
+            "java" to mixinJava,
             "refmap" to ""
         )
     }
@@ -119,17 +88,16 @@ tasks.processResources {
 
 tasks.register<Copy>("buildAndCollect") {
     group = "build"
-    val productionJar = if (remappedMinecraft) "remapJar" else "jar"
-    val sourceJar = if (remappedMinecraft) "remapSourcesJar" else "sourcesJar"
-    from(tasks.named(productionJar), tasks.named(sourceJar))
+    inputs.property("version", project.property("mod.version"))
+    from(loomx.modJar.flatMap { it.archiveFile }, loomx.modSourcesJar.flatMap { it.archiveFile })
     into(rootProject.layout.buildDirectory.file("libs/${project.property("mod.version")}"))
-    dependsOn("build")
 }
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
-    options.release.set(targetJavaVersion)
+    options.release.set(requiredJava.majorVersion.toInt())
 }
 
-apply(from = rootProject.file("gradle/maven-publishing.gradle.kts"))
+extra["platformArtifact"] = loomx.modJar.flatMap { it.archiveFile }
 apply(from = rootProject.file("gradle/platform-publishing.gradle"))
+apply(from = rootProject.file("gradle/maven-publishing.gradle.kts"))
