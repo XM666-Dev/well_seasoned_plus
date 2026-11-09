@@ -99,14 +99,14 @@ For example, a preserved food with `healing: 3` restores 4.05 health points.
 
 | Field | Required | Default | Description |
 | --- | --- | --- | --- |
-| `id` | Yes | — | Unique namespaced ID for the intrinsic. |
-| `effects` | Yes | — | One or more effect objects. |
+| `id` | Yes | - | Unique namespaced ID for the intrinsic. |
+| `effects` | Yes | - | One or more effect objects. |
 
 ### Effect fields
 
 | Field | Required | Default | Description |
 | --- | --- | --- | --- |
-| `id` | Yes | — | Namespaced mob-effect ID. |
+| `id` | Yes | - | Namespaced mob-effect ID. |
 | `duration` | No | `1` | Base duration in ticks. Must be positive. |
 | `amplifier` | No | `0` | Base effect level, where `0` is level I. |
 | `maximum_duration` | No | `24000` | Duration cap in ticks. |
