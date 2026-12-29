@@ -18,10 +18,10 @@ public final class FoodCompat {
      * them for the supplied entity.
      */
     public static FoodProperties food(ItemStack stack, LivingEntity entity) {
-        /*? if >=1.20.5 {*/
-        return stack.get(net.minecraft.core.component.DataComponents.FOOD);
-        /*?} elif forge {*/
-        /*return stack.getFoodProperties(entity);*/
+        /*? if neoforge || forge {*/
+        return stack.getFoodProperties(entity);
+        /*?} elif >=1.20.5 {*/
+        /*return stack.get(net.minecraft.core.component.DataComponents.FOOD);*/
         /*?} else {*/
         /*return stack.getItem().getFoodProperties();*/
         /*?}*/
@@ -39,4 +39,11 @@ public final class FoodCompat {
         return food.nutrition();
     }
 
+    /*? if >=1.20.5 {*/
+
+    /** The item's FOOD component before loaders apply changes to default components. */
+    public interface OriginalFood {
+        FoodProperties wellSeasoned$originalFood();
+    }
+    /*?}*/
 }

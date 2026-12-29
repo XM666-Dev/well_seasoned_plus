@@ -3,9 +3,11 @@
   "minVersion": "0.8",
   "package": "net.syrupstudios.wellseasoned.mixin",
   "compatibilityLevel": "${java}",
-${refmap}  "mixins": [
+  "${refmap}": "",
+  "mixins": [
     "CakeBlockMixin",
     "FoodDataMixin",
+    "ItemMixin",
     "LivingEntityMixin",
     "PlayerMixin"
   ],

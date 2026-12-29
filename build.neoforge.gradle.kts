@@ -82,11 +82,10 @@ tasks.processResources {
     filesMatching("META-INF/neoforge.mods.toml") { expand(props) }
     filesMatching("pack.mcmeta") { expand(props) }
     val mixinJava = "JAVA_${requiredJava.majorVersion}"
+    inputs.property("targetJavaVersion", requiredJava.majorVersion)
     filesMatching("*.mixins.json") {
-        expand(
-            "java" to mixinJava,
-            "refmap" to ""
-        )
+        filter { line: String -> line.takeUnless { it.trim() == "\"\${refmap}\": \"\"," } }
+        expand("java" to mixinJava)
     }
     exclude("fabric.mod.json", "META-INF/mods.toml")
 }

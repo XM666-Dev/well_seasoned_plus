@@ -7,13 +7,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.syrupstudios.wellseasoned.cooking.FoodHealingResolver;
 import net.syrupstudios.wellseasoned.WellSeasoned;
+import net.syrupstudios.wellseasoned.cooking.FoodHealingResolver;
 
 /**
  * Ghostly heart overlay previewing how much health the held food restores.
- * Runs after vanilla renders its hearts and draws translucent full/half hearts
- * over the slots the missing health would occupy when eaten.
+ * Runs after the HUD renders its hearts, in the same health-point coordinates.
  */
 public final class FoodHealthPreview {
     private static final ResourceLocation CONTAINER =
@@ -52,7 +51,8 @@ public final class FoodHealthPreview {
             int guiTicks,
             RandomSource random
     ) {
-        if (player == null) {
+        // Partial Hearts may render a separate absorption-only pass.
+        if (player == null || maxHealthValue <= 0) {
             return;
         }
 
@@ -77,8 +77,13 @@ public final class FoodHealthPreview {
             return;
         }
 
+        boolean singleRow = PartialHeartsCompat.singleRowEnabled();
+        if (singleRow) {
+            currentHealth = scaleHealth(currentHealth, maxHealth);
+            targetHealth = scaleHealth(targetHealth, maxHealth);
+        }
         int finalHealth = Mth.ceil(targetHealth);
-        int firstSlot = Math.max(0, Mth.ceil(currentHealth) / 2);
+        int firstSlot = Math.max(0, singleRow ? Mth.floor(currentHealth / 2.0F) : Mth.ceil(currentHealth) / 2);
         int endSlot = Math.max(0, Mth.ceil(targetHealth / 2.0F));
         if (firstSlot >= endSlot || endSlot > MAX_HEART_SLOTS) {
             return;
@@ -102,7 +107,17 @@ public final class FoodHealthPreview {
 
         // Re-seed exactly like vanilla renderPlayerHealth and consume one jitter
         // call for every heart slot so the preview offsets match the real hearts.
-        random.setSeed((long) guiTicks * 312871L);
+        random.setSeed((long) (guiTicks * 312871));
+        /*? if >=1.20.5 {*/
+        if (singleRow && maxHealthValue < 20 && player.getAbsorptionAmount() > 0) {
+            // A short health row follows a separate gold row that can consume jitter first.
+            float gold = player.getAbsorptionAmount();
+            int goldCeil = Mth.ceil(scaleHealth(gold, Math.max(player.getMaxAbsorption(), gold)));
+            if (goldCeil <= 4) {
+                for (int i = 0; i < goldCeil; i += 2) random.nextInt(2);
+            }
+        }
+        /*?}*/
         boolean lowHealthJitter = healthCeil + absorptionCeil <= 4;
         for (int slot = totalSlots - 1; slot >= 0; slot--) {
             int row = slot / HEARTS_PER_ROW;
@@ -115,12 +130,29 @@ public final class FoodHealthPreview {
                 y -= 2;
             }
 
-            if (slot < firstSlot || slot >= endSlot) {
+            if (slot < firstSlot || slot >= endSlot || slot >= healthSlots) {
                 continue;
             }
 
-            drawSlot(graphics, x, y, slot, finalHealth, hardcore, containerAlpha, pulse);
+            if (singleRow) {
+                RenderSystem.enableBlend();
+                try {
+                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, pulse);
+                    singleRow = PartialHeartsCompat.drawGain(graphics, hardcore ? FULL_HARDCORE : FULL,
+                            x, y, slot, currentHealth, targetHealth);
+                } finally {
+                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    RenderSystem.disableBlend();
+                }
+            }
+            if (!singleRow) {
+                drawSlot(graphics, x, y, slot, finalHealth, hardcore, containerAlpha, pulse);
+            }
         }
+    }
+
+    static float scaleHealth(float health, float maximum) {
+        return maximum > 20.0F ? (float) (health * 20.0 / maximum) : health;
     }
 
     private static ItemStack findHeldFood(Player player) {

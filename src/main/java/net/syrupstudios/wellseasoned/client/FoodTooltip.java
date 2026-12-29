@@ -1,5 +1,6 @@
 package net.syrupstudios.wellseasoned.client;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -25,7 +26,9 @@ public final class FoodTooltip {
     }
 
     public static int heartQuarters(ItemStack stack) {
-        FoodProperties vanillaFood = net.syrupstudios.wellseasoned.cooking.FoodCompat.food(stack);
+        var client = Minecraft.getInstance();
+        FoodProperties vanillaFood = net.syrupstudios.wellseasoned.cooking.FoodCompat.food(
+                stack, client.player);
         if (vanillaFood == null) {
             return -1;
         }
@@ -52,7 +55,7 @@ public final class FoodTooltip {
         addEffects(lines, food, profile, context.tickRate());
         /*?} else {*/
         /*addEffects(lines, food, profile, 1.0F);
-        *//*?}*/
+         *//*?}*/
         return lines;
     }
 
@@ -65,7 +68,7 @@ public final class FoodTooltip {
         for (ResolvedFoodEffect effect : FoodEffectResolver.resolveForTooltip(
                 food,
                 profile,
-            WellSeasoned.COOKING_DATA.snapshot()
+                WellSeasoned.COOKING_DATA.snapshot()
         )) {
             /*? if >=1.20.5 {*/
             BuiltInRegistries.MOB_EFFECT.getHolder(effect.effect()).ifPresent(holder ->

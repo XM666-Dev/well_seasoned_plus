@@ -27,7 +27,7 @@ public final class FoodHealingResolver {
     public static float resolve(ItemStack stack, LivingEntity entity) {
         FoodProperties food = FoodCompat.food(stack, entity);
         if (food == null) {
-            return resolveConfigured(stack);
+            return Math.max(0.0F, resolveConfigured(stack));
         }
         return resolve(stack, food);
     }
@@ -35,12 +35,36 @@ public final class FoodHealingResolver {
     /** Resolves the healing for an edible stack using its already-known FOOD component. */
     public static float resolve(ItemStack stack, FoodProperties foodProperties) {
         float configured = resolveConfigured(stack);
-        if (configured >= 0.0F) {
-            return configured;
+        /*? if >=1.20.5 {*/
+        FoodProperties original = ((FoodCompat.OriginalFood) stack.getItem()).wellSeasoned$originalFood();
+        return resolveComponent(configured, original, foodProperties);
+        /*?} else {*/
+        /*return configured >= 0.0F ? configured : resolveNutrition(FoodCompat.nutrition(foodProperties));*/
+        /*?}*/
+    }
+
+    /*? if >=1.20.5 {*/
+    static float resolveComponent(float configured, FoodProperties original, FoodProperties actual) {
+        // Saturation on the component is already in points, not a saturation modifier.
+        double points = foodPoints(actual);
+        double baseline = original == null ? 0 : foodPoints(original);
+        if (configured == 0.0F) {
+            return 0.0F;
+        }
+        if (baseline == 0 || (configured < 0 && original.nutrition() == 0)) {
+            // No positive base to scale. Count changes directly, including newly edible items.
+            return (float) (Math.max(0.0F, configured) + Math.max(0, points - baseline) / 2);
         }
 
-        return resolveNutrition(FoodCompat.nutrition(foodProperties));
+        float baseHealing = configured >= 0.0F ? configured : resolveNutrition(original.nutrition());
+        return (float) Math.min(Float.MAX_VALUE, baseHealing * (points / baseline));
     }
+
+    private static double foodPoints(FoodProperties food) {
+        float saturation = Float.isFinite(food.saturation()) ? Math.max(0.0F, food.saturation()) : 0.0F;
+        return Math.max(0, food.nutrition()) + (double) saturation;
+    }
+    /*?}*/
 
     /** Resolves fallback healing when no item or configured profile is known. */
     public static float resolveNutrition(int nutrition) {

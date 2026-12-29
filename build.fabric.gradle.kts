@@ -79,10 +79,8 @@ tasks.processResources {
     filesMatching("pack.mcmeta") { expand(resourceProperties) }
 
     filesMatching("*.mixins.json") {
-        expand(
-            "java" to mixinJava,
-            "refmap" to ""
-        )
+        filter { line: String -> line.takeUnless { it.trim() == "\"\${refmap}\": \"\"," } }
+        expand("java" to mixinJava)
     }
 }
 

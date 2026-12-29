@@ -86,12 +86,11 @@ tasks.processResources {
     filesMatching("META-INF/mods.toml") { expand(props) }
     filesMatching("pack.mcmeta") { expand(props) }
     val mixinJava = "JAVA_$targetJavaVersion"
-    val mixinRefmap = "  \"refmap\": \"$modId.refmap.json\",\n"
+    val mixinRefmap = "\"refmap\": \"$modId.refmap.json\""
+    inputs.property("targetJavaVersion", targetJavaVersion)
     filesMatching("*.mixins.json") {
-        expand(
-            "java" to mixinJava,
-            "refmap" to mixinRefmap
-        )
+        filter { line: String -> line.replace("\"\${refmap}\": \"\"", mixinRefmap) }
+        expand("java" to mixinJava)
     }
     exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
 }
@@ -102,7 +101,9 @@ tasks.jar {
 
 tasks.register<Copy>("buildAndCollect") {
     group = "build"
-    from(tasks.named<Jar>("reobfJar").flatMap { it.archiveFile }, tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile })
+    from(
+        tasks.named<Jar>("reobfJar").flatMap { it.archiveFile },
+        tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile })
     into(rootProject.layout.buildDirectory.file("libs/${project.property("mod.version")}"))
 }
 
