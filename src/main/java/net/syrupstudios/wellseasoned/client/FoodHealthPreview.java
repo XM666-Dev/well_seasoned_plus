@@ -61,7 +61,7 @@ public final class FoodHealthPreview {
             return;
         }
 
-        float healing = FoodHealingResolver.resolve(stack, player);
+        float healing = FoodHealingDisplay.applyHealingReceived(FoodHealingResolver.resolve(stack, player), player);
         float currentHealth = player.getHealth();
         float maxHealth = player.getMaxHealth();
         if (!Float.isFinite(healing) || !Float.isFinite(currentHealth) || !Float.isFinite(maxHealth)) {

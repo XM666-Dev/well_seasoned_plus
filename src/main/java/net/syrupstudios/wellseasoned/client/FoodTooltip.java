@@ -26,14 +26,14 @@ public final class FoodTooltip {
     }
 
     public static int heartQuarters(ItemStack stack) {
-        var client = Minecraft.getInstance();
+        Player player = Minecraft.getInstance().player;
         FoodProperties vanillaFood = net.syrupstudios.wellseasoned.cooking.FoodCompat.food(
-                stack, client.player);
+                stack, player);
         if (vanillaFood == null) {
             return -1;
         }
 
-        float healing = FoodHealingResolver.resolve(stack, vanillaFood);
+        float healing = FoodHealingDisplay.applyHealingReceived(FoodHealingResolver.resolve(stack, vanillaFood), player);
         return healing > 0.0F ? Math.round(healing * 2.0F) : -1;
     }
 
